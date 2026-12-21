@@ -61,6 +61,10 @@ CFLAGS	:=	-g -Wall -O2 -ffunction-sections \
 			$(ARCH) $(DEFINES)
 
 CFLAGS	+=	$(INCLUDE) -D__SWITCH__
+# /kaihen/ovl-reload.log only with LOGGING=1 or 2 (off in a release build)
+ifneq ($(filter 1 2,$(LOGGING)),)
+CFLAGS	+=	-DRELOAD_LOGGING=1
+endif
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 

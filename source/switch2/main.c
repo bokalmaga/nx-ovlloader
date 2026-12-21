@@ -47,7 +47,9 @@
 static const char MenuPath[] = "sdmc:/switch/.overlays/ovlmenu.ovl";
 // The last overlay that left something behind (threads, memory, mappings), written
 // only then; hbmenu's loader uses /kaihen/nro-cleanup.txt, so overlays report elsewhere.
+#if defined(OVLL_LOGGING) || defined(OVLL_VERBOSE)
 static const char CleanupStatusPath[] = "/kaihen/ovl-cleanup.txt";
+#endif
 static const char HeapConfigPath[] = "/config/nx-ovlloader/heap_size.bin";
 static const char ExitFlagPath[] = "/config/nx-ovlloader/exit_flag.bin";
 static const char ReloadFlagPath[] = "/config/nx-ovlloader/reload_flag.bin";
@@ -83,6 +85,14 @@ static const u64 PolicySyscallHints[3] = {
 #define CrashLoopGuardNs 10000000000ULL
 #define HenPollSleepNs 100000000ULL
 
+// Logging is built in only with LOGGING=1 (OVLL_LOGGING) or LOGGING=2 (OVLL_VERBOSE, every
+// overlay switch too). A release build writes nothing to the SD card: no boot log and no
+// cleanup report.
+#if defined(OVLL_VERBOSE) && !defined(OVLL_LOGGING)
+#define OVLL_LOGGING 1
+#endif
+
+#ifdef OVLL_LOGGING
 // Boot log for bring-up: truncated at plugin start, appended afterwards.
 // The loader also writes /kaihen/ovl-cleanup.txt (leak reports) per unload.
 static const char LoaderLogPath[] = "/kaihen/ovl-loader.log";
@@ -144,6 +154,12 @@ static void ovlLog(const char* fmt, ...) {
     va_end(ap);
 }
 
+#else
+// (no-ops the compiler drops; their arguments still count as used)
+static inline __attribute__((format(printf, 1, 2))) void ovlLog(const char* fmt, ...) { (void)fmt; }
+static inline void ovlLogParts(const char* a, const char* b) { (void)a; (void)b; }
+#endif
+
 // Every overlay switch, for bring-up: each line costs an SD open, write and flush, so
 // only with -DOVLL_VERBOSE=1. Failures are logged with ovlLog either way.
 #ifdef OVLL_VERBOSE
@@ -183,12 +199,12 @@ typedef struct {
     char name[16];                         // "nx-ovlloader", NUL, padding to 4
     char versionMagic[4];                  // "NXVR"
     u32  versionLength;
-    char version[sizeof(VERSION)];
+    char version[sizeof(MODULE_VERSION)];   // "2.0.4": no "v", as sys-tune and sys-haze
 } OvllModuleHeader;
 __attribute__((section(".nx-module-name"), used, aligned(4)))
 static const OvllModuleHeader g_moduleHeader = {
     0, sizeof(LoaderPluginName) - 1, LoaderPluginName,
-    {'N', 'X', 'V', 'R'}, sizeof(VERSION) - 1, VERSION,
+    {'N', 'X', 'V', 'R'}, sizeof(MODULE_VERSION) - 1, MODULE_VERSION,
 };
 
 static const char g_noticeText[] =
@@ -419,6 +435,7 @@ static void takeSnapshot(HbloaderSnapshot* out) {
     hbloaderTakeSnapshot(&queries, loader_heap, loader_heap + LoaderHeapBytes, out);
 }
 
+#ifdef OVLL_LOGGING
 // Writes the check of the last overlay to the SD card, replacing the previous one.
 static bool sameBlock(const HbloaderMemoryBlock* a, const HbloaderMemoryBlock* b) {
     return a->address == b->address && a->size == b->size && a->type == b->type &&
@@ -501,10 +518,18 @@ static void writeCleanupStatus(FsFileSystem* sd, const char* program, const Hblo
     }
 }
 
+#else
+#define writeCleanupStatus(sd, program, leaks) ((void)0)
+#endif
+
 // Compares the process after an overlay returned and was unloaded with the
 // baseline, and reports what is left: threads, memory, and mappings such as
 // stack mirrors and the heap pages they lock.
 static void checkAfterReturn(CleanPlatform* platform) {
+#ifndef OVLL_LOGGING
+    (void)platform;   // (a report only: nothing to do without logging)
+    return;
+#endif
     takeSnapshot(&g_current);
     HbloaderLeakReport leaks;
     hbloaderCompareSnapshots(&g_baseline, &g_current, &leaks);
@@ -785,10 +810,12 @@ static Result unloadImage(void* opaque, const HbloaderMappedImage* image) {
             "and %u ended threads it could not release",
             threads.running, threads.unreleased);
         ovlLog("%s", g_exit_reason);
+    #ifdef OVLL_LOGGING
         takeSnapshot(&g_current);
         HbloaderLeakReport leaks;
         hbloaderCompareSnapshots(&g_baseline, &g_current, &leaks);
         writeCleanupStatus(&platform->sd, platform->loaded_path, &leaks);
+    #endif
         restartLoader(platform->hen);
         svcExitProcess();
     }
@@ -1174,11 +1201,13 @@ int main(void) {
         return rc;
     }
 
+#ifdef OVLL_LOGGING
     // Boot log: truncate any previous boot's log, then append.
     if (R_SUCCEEDED(fsOpenSdCardFileSystem(&g_logFs))) {
         g_logFsOpen = true;
         fsFsDeleteFile(&g_logFs, LoaderLogPath);
     }
+#endif
     ovlLog("nx-ovlloader " VERSION " start");
     {
         u64 coreMask = 0, programId = 0;
@@ -1193,10 +1222,12 @@ int main(void) {
     rc = ldrRoInitialize();
     ovlLog("ldrRo init: rc=%08X", (unsigned)rc);
     if (R_FAILED(rc)) {
+    #ifdef OVLL_LOGGING
         if (g_logFsOpen) {
             fsFsClose(&g_logFs);
             g_logFsOpen = false;
         }
+    #endif
         fsExit();
         pluginRuntimeExit();
         return rc;
@@ -1237,10 +1268,12 @@ int main(void) {
         g_pluginServiceStarted = false;
     }
     ldrRoExit();
+#ifdef OVLL_LOGGING
     if (g_logFsOpen) {
         fsFsClose(&g_logFs);
         g_logFsOpen = false;
     }
+#endif
     fsExit();
     pluginRuntimeExit();
     return R_FAILED(rc) ? 1 : 0;

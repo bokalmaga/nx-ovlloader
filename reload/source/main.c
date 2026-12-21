@@ -14,7 +14,7 @@
  *     loader stopped  -> Start (after an exit from the overlay menu, say)
  *
  *   No interface, as on Switch 1: it does its work and returns to the homebrew
- *   menu. How it went is written to /kaihen/ovl-reload.log.
+ *   menu. How it went is written to /kaihen/ovl-reload.log (LOGGING=1 builds only).
  *
  *   For the latest updates and contributions, visit the project's GitHub repository.
  *   (GitHub Repository: https://github.com/ppkantorski/nx-ovlloader)
@@ -39,13 +39,18 @@
 #define PollNs          50000000ULL     // 50 ms
 #define ActionTimeoutNs 15000000000ULL  // 15 s: the start itself waits up to 5 s for ready
 
+// Only in a LOGGING=1 / 2 build: a release build writes nothing to the SD card.
 static void writeLog(const char* line) {
+#ifdef RELOAD_LOGGING
     FILE* f = fopen(LogPath, "w");
     if (f) {
         fputs(line, f);
         fputc('\n', f);
         fclose(f);
     }
+#else
+    (void)line;
+#endif
 }
 
 static bool fileExists(const char* path) {

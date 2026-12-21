@@ -43,6 +43,9 @@ SWITCH2 := 1
 endif
 SWITCH2 ?= 0
 export SWITCH2
+# Logging: off unless LOGGING=1 (or 2, more); see below. Passed on to Ultrahand Reload.
+LOGGING ?= 0
+export LOGGING
 ifeq ($(SWITCH2),1)
 include $(DEVKITPRO)/libounce/switch2_rules
 else
@@ -56,7 +59,7 @@ TARGET		:=	nx-ovlloader
 else
 TARGET		:=	ovll
 endif
-APP_VERSION	:=	2.0.4
+APP_VERSION	:=	2.1.0
 
 # toolbox.json carries the Switch 1 version: the build keeps it in step with APP_VERSION, and
 # rewrites it only when they differ. The version must be letters, digits and . _ + -
@@ -93,8 +96,15 @@ CFLAGS		:=	-g -Wall -Wextra -Wno-unused-parameter -O2 -ffunction-sections -fdata
 			$(ARCH) $(CPPFLAGS) -I$(LIBNX)/include -DVERSION=\"v$(APP_VERSION)\" -DNDEBUG
 # The version in the module header, without the "v" (as sys-tune and sys-haze write it)
 CFLAGS		+=	-DMODULE_VERSION=\"$(APP_VERSION)\"
-# Bring-up: log every overlay switch to /kaihen/ovl-loader.log (each line an SD write)
-#CFLAGS		+=	-DOVLL_VERBOSE=1
+# Logging (off in a release build: nothing is written to the SD card).
+#   LOGGING=1: the boot log (/kaihen/ovl-loader.log: start-up, failures, restarts) and the
+#              cleanup report (/kaihen/ovl-cleanup.txt) for an overlay that left something behind
+#   LOGGING=2: also every overlay switch (each line an SD write)
+ifeq ($(LOGGING),1)
+CFLAGS		+=	-DOVLL_LOGGING=1
+else ifeq ($(LOGGING),2)
+CFLAGS		+=	-DOVLL_LOGGING=1 -DOVLL_VERBOSE=1
+endif
 ASFLAGS		:=	-g $(ARCH)
 LDFLAGS		:=	-specs=$(LIBNX)/switch.specs -g $(ARCH) -Wl,-Map,$(BUILD)/$(TARGET).map
 # libounce without mimalloc (see <kaihen/plugin.h>)
