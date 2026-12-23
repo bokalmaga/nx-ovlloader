@@ -15,6 +15,12 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Clone bokalmaga/kaihen
+        run: |
+          GH="https://github.com"
+          USER="bokalmaga"
+          git clone --depth 1 "$GH/$USER/kaihen.git" third_party_kaihen
+
       - name: Build ounce-devkit container
         run: |
           GH="https://github.com"
@@ -27,7 +33,17 @@ jobs:
       - name: Compile Switch 2 nx-ovlloader (ounce)
         run: |
           docker run --rm -v "$PWD:/work" -w /work ounce-devkit:latest \
-            bash -c "export DEVKITPRO=/opt/devkitpro && make ounce sdout"
+            bash -c '
+              set -e
+              export DEVKITPRO=/opt/devkitpro
+              find /opt/devkitpro -name "kaihen.h" -print -exec cp -f third_party_kaihen/libkaihen/include/kaihen.h {} \;
+              find /opt/devkitpro -path "*kaihen*" -name "*.h" -exec dirname {} \; | sort -u | while read -r d; do
+                cp -rf third_party_kaihen/libkaihen/include/kaihen/* "$d/" || true
+              done
+              make -C third_party_kaihen/libkaihen DEVKITPRO=/opt/devkitpro
+              find /opt/devkitpro -name "libkaihen.a" -print -exec cp -f third_party_kaihen/libkaihen/build/libkaihen.a {} \;
+              make ounce sdout
+            '
 
       - name: Publish Release
         if: startsWith(github.ref, 'refs/tags/')
