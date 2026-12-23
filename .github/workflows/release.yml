@@ -17,20 +17,22 @@ jobs:
 
       - name: Build ounce-devkit container
         run: |
-          git clone --depth 1 https://github.com/ouncebrew/ounce-devkit /tmp/ounce-devkit
+          GH="https://github.com"
+          ORG="ouncebrew"
+          REPO="ounce-devkit"
+          git clone --depth 1 "$GH/$ORG/$REPO.git" /tmp/ounce-devkit
           docker build -t ounce-devkit:latest /tmp/ounce-devkit
 
-      - name: Compile nx-ovlloader
+      - name: Compile Switch 2 nx-ovlloader (ounce)
         run: |
           docker run --rm -v "$PWD:/work" -w /work ounce-devkit:latest \
-            bash -c "export DEVKITPRO=/opt/devkitpro && make && make dist"
+            bash -c "export DEVKITPRO=/opt/devkitpro && make ounce sdout"
 
       - name: Publish Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            exefs.nsp
-            toolbox.json
-            boot2.flag
-            Ultrahand-Reload.nro
+            *.zip
+            *.nso
+            out/kaihen/plugins/*
