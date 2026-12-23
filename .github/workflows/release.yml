@@ -17,7 +17,7 @@ jobs:
 
       - name: Build ounce-devkit container
         run: |
-          git clone --depth 1 https://github.com /tmp/ounce-devkit
+          git clone --depth 1 https://github.com/ouncebrew/ounce-devkit /tmp/ounce-devkit
           docker build -t ounce-devkit:latest /tmp/ounce-devkit
 
       - name: Compile nx-ovlloader
