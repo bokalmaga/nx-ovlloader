@@ -21,6 +21,7 @@ jobs:
           ORG="ouncebrew"
           REPO="ounce-devkit"
           git clone --depth 1 "$GH/$ORG/$REPO.git" /tmp/ounce-devkit
+          sed -i 's|dkp-pacman -Sy|echo "XferCommand = /usr/bin/curl -L -C - -f -A Mozilla/5.0 %u -o %o" >> /etc/pacman.conf \&\& dkp-pacman -Sy|g' /tmp/ounce-devkit/Dockerfile
           docker build -t ounce-devkit:latest /tmp/ounce-devkit
 
       - name: Compile Switch 2 nx-ovlloader (ounce)
