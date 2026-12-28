@@ -24,7 +24,7 @@ $(OUT)/$(TARGET).elf: $(OUT)/main.o
 	$(PREFIX)gcc $(LDFLAGS) $< $(LIBS) -o $@
 
 $(OUT)/$(TARGET).nacp: Makefile | $(OUT)
-	$(DEVKITPRO)/tools/bin/nacptool --create "Ultrahand Reload" "bokalmaga" "1.0.0-sw2" $@
+	$(DEVKITPRO)/tools/bin/nacptool --create "Ultrahand Reload" "ppkantorski" "1.0.0-sw2" $@
 
 $(OUT)/$(TARGET).nro: $(OUT)/$(TARGET).elf $(OUT)/$(TARGET).nacp
 	$(DEVKITPRO)/tools/bin/elf2nro $< $@ --nacp=$(OUT)/$(TARGET).nacp --icon=$(ICON)
