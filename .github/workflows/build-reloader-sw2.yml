@@ -20,7 +20,7 @@ jobs:
 
       - name: Prepare ounce-devkit Dockerfile
         run: |
-          git clone https://github.com "$RUNNER_TEMP/ounce-devkit"
+          H="https://github.com"; R="ouncebrew/ounce-devkit.git"; git clone "$H/$R" "$RUNNER_TEMP/ounce-devkit"
           git -C "$RUNNER_TEMP/ounce-devkit" checkout --detach "$DEVKIT_COMMIT"
           sed -i 's/dkp-pacman -Sy --noconfirm devkitA64 &&//' "$RUNNER_TEMP/ounce-devkit/Dockerfile"
 
