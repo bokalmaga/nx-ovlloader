@@ -33,12 +33,12 @@ jobs:
           cache-from: type=gha,scope=ounce-devkit-${{ env.DEVKIT_COMMIT }}
           cache-to: type=gha,mode=max,scope=ounce-devkit-${{ env.DEVKIT_COMMIT }}
 
-      - name: Build Ultrahand-Reload.nro for Switch 2
+      - name: Build native Switch 2 Ultrahand-Reload.nro
         run: |
-          docker run --rm -v "$PWD:/src" -w /src/external/nx-ovlreloader ounce-devkit:latest make nro
-          ls -lh external/nx-ovlreloader/out/switch/Ultrahand-Reload/Ultrahand-Reload.nro
+          docker run --rm -v "$PWD:/src" -w /src/sw2-reloader ounce-devkit:latest make
+          ls -lh sw2-reloader/build/Ultrahand-Reload.nro
 
       - uses: actions/upload-artifact@v4
         with:
           name: Ultrahand-Reload-sw2
-          path: external/nx-ovlreloader/out/switch/Ultrahand-Reload/Ultrahand-Reload.nro
+          path: sw2-reloader/build/Ultrahand-Reload.nro
