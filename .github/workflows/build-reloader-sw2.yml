@@ -1,0 +1,44 @@
+name: Build Switch 2 Ultrahand-Reload
+
+on:
+  push:
+    branches: [switch2-reloader]
+  workflow_dispatch:
+
+env:
+  DEVKIT_COMMIT: 707bcc9f2ce4042bd34eff03b6d3f7eb2670aa2b
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Prepare ounce-devkit Dockerfile
+        run: |
+          git clone https://github.com "$RUNNER_TEMP/ounce-devkit"
+          git -C "$RUNNER_TEMP/ounce-devkit" checkout --detach "$DEVKIT_COMMIT"
+          sed -i 's/dkp-pacman -Sy --noconfirm devkitA64 &&//' "$RUNNER_TEMP/ounce-devkit/Dockerfile"
+
+      - name: Build or restore cached ounce-devkit image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ runner.temp }}/ounce-devkit
+          load: true
+          tags: ounce-devkit:latest
+          cache-from: type=gha,scope=ounce-devkit-${{ env.DEVKIT_COMMIT }}
+          cache-to: type=gha,mode=max,scope=ounce-devkit-${{ env.DEVKIT_COMMIT }}
+
+      - name: Build Ultrahand-Reload.nro for Switch 2
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src/external/nx-ovlreloader ounce-devkit:latest make nro
+          ls -lh external/nx-ovlreloader/out/switch/Ultrahand-Reload/Ultrahand-Reload.nro
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultrahand-Reload-sw2
+          path: external/nx-ovlreloader/out/switch/Ultrahand-Reload/Ultrahand-Reload.nro
